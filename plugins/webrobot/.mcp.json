@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "webrobot": {
-      "url": "https://mcp-data.webrobot.eu/mcp",
+      "url": "https://mcp-pro.webrobot.eu/mcp",
       "extensions": {
         "com.openai": {
           "auth": {

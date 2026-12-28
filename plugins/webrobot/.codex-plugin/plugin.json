@@ -23,9 +23,9 @@
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
-    "displayName": "WebRobot AI Lab",
+    "displayName": "WebRobot AI Lab (complete)",
     "shortDescription": "Data pipelines, SQL and agents",
-    "longDescription": "Work with your WebRobot organization from Codex and ChatGPT. Describe a data pipeline over public pages, files or open-data APIs: the plugin drafts it, tests it on a small sample and runs it after you confirm. Query the resulting datasets with SQL, create and schedule AI agents that work on your data, fine-tune open-weight models and publish apps.\n\nYou need a WebRobot account that belongs to an organization. Pipelines fetch publicly accessible sources over plain HTTP: no logins, no paywalls, no browser automation. Your role in the organization decides what can be changed, and actions that use paid resources are confirmed with you first.",
+    "longDescription": "Work with your WebRobot organization from Codex and ChatGPT. Describe a data pipeline over public pages, files or open-data APIs: the plugin drafts it, tests it on a small sample and runs it after you confirm. Query the resulting datasets with SQL, create and schedule AI agents that work on your data, fine-tune open-weight models and publish apps.\n\nYou need a WebRobot account in an organization enabled for the complete version. Pipelines collect publicly accessible sources, with a real browser for the pages that need one: no logins, no paywalls. Your role in the organization decides what can be changed, and actions that use paid resources are confirmed with you first.",
     "developerName": "WebRobot Ltd",
     "category": "Developer Tools",
     "capabilities": [

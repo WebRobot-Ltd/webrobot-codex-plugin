@@ -21,11 +21,11 @@ the organization and the role.
 `agentProfileCreate`, `agentProfileUpdate`, `agentProfileDraftPut`, `agentRun`, `agentSchedule` and `AgenticProfile`
 documents in `manifestApply` return `{"error": "SPEC_REFUSED", "detail": [...]}` when the spec:
 
-- lists in `mcp_servers` a server other than `https://mcp-data.webrobot.eu/mcp` or one of your own apps on `*.webrobot.eu` (other WebRobot endpoints and browser MCP servers are refused);
+- lists in `mcp_servers` a server other than `https://mcp-pro.webrobot.eu/mcp` or one of your own apps on `*.webrobot.eu` (other WebRobot endpoints are refused);
 - lists a local (stdio / `command`) MCP server;
-- tries to lift the runtime's tool restrictions (not allowed).
+- turns permission prompts off through `permission_mode` (not allowed).
 
-The only MCP server an agent should list is WebRobot's own: `https://mcp-data.webrobot.eu/mcp`. Fix the spec and
+The only MCP server an agent should list is WebRobot's own: `https://mcp-pro.webrobot.eu/mcp`. Fix the spec and
 retry; do not try to work around the refusal.
 
 ## Roles
@@ -45,7 +45,8 @@ profile: price-watch-analyst          # code name
 display_name: Price watch analyst     # optional
 crews:
   - id: analyst                       # crew id = node id
-    model: claude-sonnet-5-5
+    engine: agent_sdk                 # agent_sdk | crewai | autogen
+    model: claude-sonnet-5-5          # crewai uses llm_default (LiteLLM id, e.g. anthropic/claude-sonnet-5-5)
     system_prompt: >-
       You analyse a product price dataset with SQL through the webrobot tools.
       Use only figures you queried. Answer in Markdown.
@@ -53,11 +54,12 @@ crews:
     mcp_servers:
       - name: webrobot
         type: http
-        url: https://mcp-data.webrobot.eu/mcp
+        url: https://mcp-pro.webrobot.eu/mcp
         allow: [getDataset, getDatasetFields, executeQuery, queryDatasetByTask, getDatasetInfoByTask]   # or "all"
+    disallowed_tools: [Bash, Read, Write, Edit, WebFetch, WebSearch]
     max_turns: 10
     max_budget_usd: 0.5
-    variables:                        # optional; filled when the run starts
+    variables:                        # optional; bind: env | prompt | both; "secret": true hides the value
       - { name: CURRENCY, label: Currency, default: EUR, bind: prompt }   # used as {{CURRENCY}} in system_prompt
 orchestration:
   type: dag
@@ -66,14 +68,16 @@ orchestration:
   edges: []
 ```
 
-- **Model**: `claude-sonnet-5-5` (default), `claude-opus-5-5`, `claude-haiku-5-5`.
+- **Model**: agent_sdk → `claude-sonnet-5-5` (default), `claude-opus-5-5`, `claude-haiku-5-5`; autogen also open-weight
+  ids such as `openai/gpt-oss-120b`.
 - **Instructions**: `system_prompt` (role and rules) + `goal_template` (the per-run task built from the inputs).
 - **Inputs**: the keys of `agentRun`'s `inputs` object (e.g. `goal`, `dataset_id`, `task_id`) fill the placeholders of
   the entry node's `goal_template`.
 - **Datasets**: pass the dataset id (or the producing task id) as an input; the agent reads it with `getDataset`,
   `getDatasetFields`, `executeQuery` (`SELECT ... FROM [<datasetId>]`) or `queryDatasetByTask` (`{table}`).
 - **Tools**: the WebRobot MCP server above, with an explicit `allow` list. Runs are unattended on the
-  platform, so the runtime enforces that list: every tool outside it is blocked whatever the model tries.
+  platform, so the runtime enforces that list: every tool outside it, and everything in `disallowed_tools`,
+  is blocked whatever the model tries. Leave `permission_mode` unset.
 
 **Orchestration**
 - `dag`: `nodes` (one per crew, `id == crew`), `edges` `{from, to, pass?}`, `entry`. Nodes run in topological order.
@@ -143,11 +147,10 @@ Two ways to start an agent when data is ready:
 
 - **From the pipeline itself**: link the profile to the pipeline agent with `setAgenticProfileLink` (above), so
   executing that agent's job starts the profile.
-- **External trigger**: `createTrigger` (admin) `{label, engine: "agentic", profileId}` (or `engine: "etl"` +
-  `projectId` + `jobId` to start a job) returns the trigger's address and access code **once**: give them to the
-  user, who enters them in the system that starts the run (e.g. their own workflow, once its job has finished). The
-  trigger is bound to the profile and the organization. `listTriggers` lists triggers (never the access code);
-  `deleteTrigger` (`id`) revokes one.
+- **Webhook trigger**: `createTrigger` (admin) `{label, engine: "agentic", profileId}` (or `engine: "etl"` +
+  `projectId` + `jobId` to start a job) issues a token, returned **once**: give it to the user, who stores it in the
+  system that fires the run (e.g. their own workflow, once its job has finished). The token is bound to the profile
+  and the organization. `listTriggers` lists triggers (never the token); `deleteTrigger` (`id`) revokes one.
 
 ## Example: pipeline output → analyst → weekly schedule
 
@@ -164,7 +167,7 @@ Two ways to start an agent when data is ready:
 
 | Symptom | Cause / fix |
 |---|---|
-| `SPEC_REFUSED` | an MCP server other than `mcp-data.webrobot.eu` or your own apps, a browser or local MCP server, or an attempt to lift the tool restrictions: remove it |
+| `SPEC_REFUSED` | an MCP server other than `mcp-pro.webrobot.eu` or your own apps, a local MCP server, or a `permission_mode` that turns prompts off: remove it |
 | 402 `credits_exhausted` | the organization has no credits left: tell the user; an admin manages them in the WebRobot console |
 | Profile is disabled (400) | `agentProfileUpdate` `{id, enabled: true}` |
 | Downstream node got `{parent}` literally / empty | its `goal_template` must name the parent crew id; `{goal}` reaches only entry nodes |
