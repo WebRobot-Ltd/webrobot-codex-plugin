@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "webrobot": {
+      "url": "https://mcp-data.webrobot.eu/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://www.webrobot.eu/oauth/authorize",
+            "tokenUrl": "https://api.webrobot.eu/api/webrobot/api/oauth/token",
+            "registrationUrl": "https://api.webrobot.eu/api/webrobot/api/oauth/register",
+            "client": {
+              "mode": "dcr"
+            },
+            "baseScopes": [
+              "webrobot"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

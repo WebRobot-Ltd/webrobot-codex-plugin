@@ -1,0 +1,55 @@
+{
+  "name": "webrobot",
+  "version": "0.1.0",
+  "description": "Build and run data pipelines on public sources, query the datasets with SQL, run AI agents on your data and publish apps, on WebRobot's cloud or your own.",
+  "author": {
+    "name": "WebRobot Ltd",
+    "email": "support@webrobot.eu",
+    "url": "https://www.webrobot.eu"
+  },
+  "homepage": "https://docs.webrobot.eu",
+  "repository": "https://github.com/WebRobot-Ltd/webrobot-codex-plugin",
+  "license": "MIT",
+  "keywords": [
+    "etl",
+    "data-pipelines",
+    "datasets",
+    "sql",
+    "agents",
+    "fine-tuning",
+    "apps",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "WebRobot AI Lab",
+    "shortDescription": "Data pipelines, SQL and agents",
+    "longDescription": "Work with your WebRobot organization from Codex and ChatGPT. Describe a data pipeline over public pages, files or open-data APIs: the plugin drafts it, tests it on a small sample and runs it after you confirm. Query the resulting datasets with SQL, create and schedule AI agents that work on your data, fine-tune open-weight models and publish apps.\n\nYou need a WebRobot account that belongs to an organization. Pipelines fetch publicly accessible sources over plain HTTP: no logins, no paywalls, no browser automation. Your role in the organization decides what can be changed, and actions that use paid resources are confirmed with you first.",
+    "developerName": "WebRobot Ltd",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Build and run data pipelines",
+      "Query datasets with SQL",
+      "Run and schedule agents",
+      "Fine-tune and serve models",
+      "Publish apps"
+    ],
+    "websiteURL": "https://www.webrobot.eu",
+    "supportURL": "https://www.webrobot.eu/contact",
+    "privacyPolicyURL": "https://www.webrobot.eu/trust/privacy",
+    "termsOfServiceURL": "https://www.webrobot.eu/trust/terms",
+    "defaultPrompt": [
+      "Who am I on WebRobot, and which projects and datasets do I have?",
+      "Build a pipeline that collects the books and prices from books.toscrape.com into a dataset",
+      "Show my latest job runs and explain why the failed ones failed"
+    ],
+    "composerIcon": "./assets/logo.png",
+    "logo": "./assets/logo.png"
+  },
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/webrobot-setup/SKILL.md"
+    }
+  }
+}

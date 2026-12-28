@@ -1,0 +1,305 @@
+---
+name: "webrobot-pipeline"
+description: "Build, validate, deploy and run WebRobot ETL pipelines (manifest YAML with kinds Project / Dataset / Pipeline / Job). Use when the user wants to create or modify a pipeline, add stages, design a data-collection workflow over public pages or files, run a pipeline job, or query its results."
+---
+
+# WebRobot Pipeline Builder
+
+You build, validate, deploy and run WebRobot ETL pipelines. Your authority on what stages exist and what they accept is the **live stage catalog**, never your training data: partner plugins add and update their stages on their own schedule.
+
+Fine-tuning a model on a pipeline's output (`kind: FineTuning`) and serving the result are covered by the `/webrobot-fine-tuning` skill.
+
+## Tools
+
+The plugin's MCP server (`webrobot`) is the authenticated WebRobot API. The tools this skill uses:
+
+| Purpose | Tool (params) |
+|---|---|
+| Who am I / check the connection | `getCurrentUser` |
+| List / filter stages | `listStages` (by stage name or kind) |
+| One stage: args, description, YAML example | `getStage` (`name` or `stage_name`, aliases accepted) |
+| Search stages | `listStages_1` (`search`, `category`, `type`) |
+| Stage suggestions from an intent | `suggestStages_1` (`intent`) |
+| First YAML draft from a description | `generatePipeline_1` (`prompt`) — not saved |
+| Curated source catalog (+ selector recipes; HTTP sources only) | `catalogSources` (`country`, `category`, `topic`, `limit`, `domain`) |
+| Test-run a pipeline YAML on a sample | `wizardValidate` (`yaml`) |
+| Name picked fields | `wizardSuggestFieldNames_1` (`items`, `stage_name`) |
+| Dry-run / apply a manifest | `manifestValidate` (`yaml`), `manifestApply` (`yaml`) |
+| Quick save of one pipeline | `saveGeneratedPipeline` (`pipeline_name`, `pipeline_yaml`, `execute`, `datasetId`) |
+| Pipeline Designer draft slot | `pipelineDraftPut` / `pipelineDraftGet` / `pipelineDraftDelete` (`context: "etl:pipeline-designer"`) |
+| Column variables (input dataset columns as arguments) | `inferVariables_1` (`pipeline_yaml`, `dataset_columns`), `applyVariables_1` (`pipeline_name`, `pipeline_yaml`) |
+| Existing pipelines | `getAllAgentsAcrossCategories`, `getAllCategories`, `getAllAgents` (`categoryId`), `getAgentById` (`agentId`) |
+| Projects / jobs | `getAllProjects`, `getProject`, `createProject`, `getProjectJobs`, `getJob_1`, `getJobById`, `addJobToProject`, `updateJob` |
+| Upload input data (CSV) | `uploadDatasetJson` (`name`, `content` or `content_base64`, `filename`, `dataset_type`) |
+| Datasets | `getAllDatasets`, `getDataset`, `getDatasetFields` |
+| Run a job | `executeJob` (`projectId`, `jobId`) |
+| Wait / status | `waitForExecution` (`projectId`, `jobId`, `executionId`, `timeoutSec`, `logTail`), `getExecutionStatus_1` |
+| Logs | `getExecutionLogs_1` (`projectId`, `jobId`, `executionId`, `podType`, `tail`), `getJobLogs` (`projectId`, `jobId`, `taskId`, `tail`) |
+| Tasks and outputs | `getAllTasks` (`projectId`, `jobId`), `getLatestJobOutput`, `getLatestPipelineOutput` (`pipeline`), `getDatasetInfoByTask` |
+| SQL on a run's output | `queryDatasetByTask` (`taskId`, `sql` with `{table}`, `limit`, `offset`) |
+| SQL across datasets | `executeQuery` (`sql` with `[<datasetId>]`, `limit`, `offset`) |
+| Metrics | `getJobMetrics`, `getTaskMetrics`, `getProjectMetrics` |
+| Stop / cancel | `stopJob` (`projectId`, `jobId`), `cancelExecution_2` (`projectId`, `jobId`, `executionId`) |
+| Recurring runs | `getProjectSchedule`, `setProjectSchedule` (`projectId`, `cronSchedule`, `enabled`, `jobId`) — each run costs credits: ask first |
+
+## Plain HTTP only (READ FIRST)
+
+Pipelines built from this plugin read public pages over **plain HTTP** (`fetch`, `wgetExplore`, `wgetJoin`, `join`, `explore`, `intelligentWgetExplore`, `intelligentWgetJoin`), files, open-data and official APIs (`httpSource` and the API connectors). Stages that drive a browser and scripted page actions (`actions:` on fetch) are not available here: the server refuses such a pipeline with `HTTP_ONLY_PIPELINE`, also when you run an existing job that contains them. If a source only works with JavaScript rendering, tell the user it can be set up in the WebRobot console, or use the site's official API.
+
+Pipelines saved from here (`manifestApply`, `saveGeneratedPipeline`, `pipelineDraftPut`, `wizardValidate`) get `metadata.no_proxy: true` added: they fetch from the platform's own address, with no rotating exit addresses. Keep that line. `executeJob` refuses a pipeline that lacks it (`PLAIN_FETCH_REQUIRED`): save it again from here, or run it from the console.
+
+## Compliance: what you may and may not design
+
+A pipeline you emit gets replayed on a schedule, so it must stay lawful and within each source's terms of use:
+- Collect only **publicly accessible** pages and files. Do NOT design a pipeline that logs in, gets around a paywall, or reads content that requires authentication.
+- Platforms that gate content behind login or an official API (X/Twitter, Facebook, Instagram, TikTok, LinkedIn, Threads, Reddit beyond public read, and anything the source catalog marks as login-only or "official API required") must be accessed through their **official API/connector**, never by reading authenticated content with a browser.
+- Respect the site's crawling rules and terms; keep request rates modest.
+- If a source refuses automated access (HTTP 403/429) or can only be obtained by breaching its terms, do NOT work around it: skip the source or use its official API. Answer with a single `NEEDS:` line stating the source needs its official API (or is not permitted) and suggest a compliant alternative.
+- A catalog row with `legal_status: licence` means its terms restrict automated collection: remind the user they need a licence; do not refuse. `unverified` means the terms have not been reviewed yet: say so.
+
+## Use the source catalog: do NOT rediscover sources
+
+`catalogSources` returns the sources readable over plain HTTP, each with its URL, selector recipe, `legal_status` and whether it is reachable now. Use `domain` to fetch the row of one site (no row = the site is not available over plain HTTP from here, or not catalogued yet). When the request hands you a SOURCES list, or the catalog has rows for the topic:
+- Fetch with `fetch`; paginate with `wgetExplore`; follow detail links with `wgetJoin`.
+- For a site not in the catalog, test it with `wizardValidate`: if the HTML comes back empty or as a JavaScript-only page, it needs the console (see above).
+- Prefer sources marked reachable; skip unreachable or login-only sources (see Compliance).
+- Discover from scratch only when neither a catalog row nor a SOURCES list exists.
+
+**Pre-set selectors: read the recipe FIRST, then build from it.** The `selectors` recipe is pre-inferred offline and may carry up to five parts. Build the pipeline directly from whichever are present:
+
+- **`segment` + `fields`** (`{selector, as, method}`): the repeating item list → `flatSelect`/`extract`.
+- **`search`** (`{present, input, submit}`): over HTTP, put the query in the URL when the site's search results have a URL with the query in it (e.g. `?q=<query>`); a search that only works by typing in the page needs the console.
+- **`pagination`** (`{type, selector | param}`): `next_link` / `url_param` / `url_path` → `wgetExplore` (follow the next anchor, set `depth`); `load_more` (a button with no link) needs the console; `none` → single page.
+- **`detail_link` + `detail_fields`**: the per-item detail page is a **JOIN, not part of `flatSelect`**. `flatSelect` yields the listing rows, each with its item `url`; chain `wgetJoin` on that `url`, then `flatSelect`/`extract` on the joined page reads `detail_fields`. Include it only when the request needs per-item detail.
+- **`detail_kind` + `detail_segment`**: news/article detail → ONE text per page (e.g. body with `method: boilerPipe`). Forum/thread detail → ONE ROW PER COMMENT: join on `detail_link` → `flatSelect`(`detail_segment`, `detail_fields`). Forum recipes come from per-engine templates (XenForo/SMF/phpBB/vBulletin/Discourse) when the source's `engine` is set: reuse them.
+
+So a cataloged source assembles with **zero inference**: fetch (search in the URL) → paginate → `flatSelect`(`segment`, `fields`) → optional join → detail extraction. Then test-run once with `wizardValidate` (`yaml`) and **judge the result; `record_count > 0` is necessary but NOT the gate**:
+- **Plausible row count**: not 0, and not wildly off the recipe's `match_count` (1 row where dozens are expected, or thousands from an over-matched container, both signal drift).
+- **Populated key fields**: a correct `segment` with drifted `fields` returns rows full of nulls: that is a miss.
+
+Fix selectors only when the data shows they **drifted**: edit them by hand and re-run `wizardValidate`. Separate an extraction failure from an access failure: 0 or junk rows on an error page (HTTP 4xx/5xx, empty body) is NOT a markup change; leave the recipe alone and report the source as unavailable.
+
+## Execution engine
+
+Every pipeline runs on the platform's default **Spark** engine (distributed, on Kubernetes): crawling, extraction, SQL, Python extensions, LLM and ML stages. `executeJob` takes only `projectId` and `jobId`; there are no engine or infrastructure options to pass.
+
+## The stage catalog is the source of truth
+
+Discover stages with `listStages` (filter by stage name or by kind) and read one stage's arguments with `getStage`. Each entry gives the stage name, its kind, a description and `arg_schema`: the list of its arguments, each with a name, a type, whether it is required and its default. For example the sentiment stage `sentiment_analyze` takes `text_field` (text, required), then `model` (text, optional) and `max_chars` (number, optional), in this order.
+
+The order of `arg_schema` (or `args` in `getStage` output) IS the positional order.
+
+## The CORE rule: args are POSITIONAL
+
+The engine reads arguments **by index**, not by name. In YAML, `args:` is **always a list**; item N is the value at position N in `arg_schema` order. An item can be a scalar or a structured map (e.g. `{selector, method}`); position is what matters.
+
+```yaml
+# CORRECT
+- stage: sentiment_analyze
+  args: ["text", "default", 4000]     # text_field, model, max_chars
+
+# WRONG: the map becomes ONE positional value; every other position falls back to its default
+- stage: sentiment_analyze
+  args: { text_field: text, model: default }
+```
+
+To set position N, fill every earlier position (use the documented default, often `""` or `0`).
+
+## Pipeline anatomy: source → transform → sink
+
+Every pipeline starts with a SOURCE stage that produces rows; a transform as first step is meaningless.
+
+| Source | Stage |
+|---|---|
+| Fetch URLs over HTTP | `fetch` |
+| Many URLs at once | `urlList` |
+| JSON/REST API or open-data file | `httpSource`, the API connectors in `listStages` |
+| Load the job's input CSV | `load_csv` with `args: [{header: "true"}]` (no path: the server points it at the Job's input dataset) |
+
+The default SINK is the pipeline-level `output:` block, which writes the run's output dataset. Leave it out (or write
+`output: { format: parquet, mode: overwrite }` without a path): the server fills in the run's output location.
+
+To pass the value of an input column as a stage argument, write `{column: <name>}` (e.g. `args: [{column: url}]`);
+the server turns it into the engine's column reference. Plugin-specific sinks exist (`save_csv`, `save_parquet`, ...); check the catalog. **Do not use `sentiment_save`** in ETL pipelines: the run's parquet output IS the sentiment dataset.
+
+## Manifest: the declarative envelope
+
+`manifestApply` takes ONE string `yaml` holding several documents separated by `---`. Documents are processed in this order, whatever their position: **Project → Dataset → AgenticProfile → Pipeline → Job → FineTuning**. Cross-document references use `ref:<name>` (numeric ids also work). Applying again updates the document with the same name.
+
+| kind | Required | Notes |
+|---|---|---|
+| `Project` | `metadata.name` | optional `spec.description`; created in the caller's org |
+| `Dataset` | `metadata.name` | optional `spec.format`, `spec.datasetType`; creates **only the record, no rows** (an existing dataset with that name is reused) |
+| `AgenticProfile` | `metadata.name`, `spec` | `spec` stored verbatim; see `/webrobot-agents` |
+| `Pipeline` | `metadata.name`, **`metadata.category`**, **`spec`** | `spec` holds `pipeline:` (and `sources:`, `match:`, `output:`, `python_extensions:`); `metadata.category: ref:<name>` auto-creates the category; a number there is a CATEGORY id, not a project id |
+| `Job` | `metadata.name`, **`metadata.project`**, **`spec.agent`** | `spec.agent: ref:<pipeline name>`; optional `spec.input.dataset: ref:<name>` or id, `spec.description`, `spec.enabled` |
+| `FineTuning` | `metadata.name`, `spec.data`, `spec.examples`, `spec.model.base` | applied after Job; see `/webrobot-fine-tuning` |
+
+Note the asymmetry: a Pipeline uses `metadata.category`, a Job uses `metadata.project`.
+
+### Complete working example: Dataset → Pipeline → Project → Job
+
+Step 1, upload the input rows (a `kind: Dataset` document alone has no data): call `uploadDatasetJson` with `name` = `demo-seed-urls`, `dataset_type` = `input`, a CSV file name, and `content` = a `url` header line followed by one start URL per line (for example two listing pages of the books.toscrape.com sandbox).
+
+Step 2, `manifestApply` with this `yaml`:
+
+```yaml
+kind: Dataset
+metadata:
+  name: demo-seed-urls          # matches the uploaded dataset by name → reused
+spec:
+  format: csv
+  datasetType: input
+---
+kind: Pipeline
+metadata:
+  name: demo-books-listing
+  category: ref:data_engineer   # agent category (auto-created if missing)
+spec:
+  pipeline:
+    - stage: load_csv
+      args:
+        - { header: "true" }
+    - stage: fetch
+      args: [{column: url}]
+    - stage: flatSelect
+      args:
+        - "article.product_pod"
+        - - { selector: "h3 a", method: "attr:title", as: "title" }
+          - { selector: ".price_color", method: "text", as: "price" }
+          - { selector: "h3 a", method: "href", as: "url" }
+---
+kind: Project
+metadata:
+  name: demo-books
+spec:
+  description: Book listing demo
+---
+kind: Job
+metadata:
+  name: demo-books-job
+  project: ref:demo-books
+spec:
+  agent: ref:demo-books-listing
+  input:
+    dataset: ref:demo-seed-urls
+  description: Collect the seeded listing pages
+```
+
+The response is `{dryRun, applied: [{kind, name, status, id | agentId | jobId, ...}], errors: []}`. Read the Project `id` and the Job `jobId` from `applied` (or find them with `getAllProjects` + `getProjectJobs`). Always check `errors`: a document can fail while others succeed. Verify each stage's args with `getStage` before applying.
+
+Step 3, run: `executeJob` with `{projectId, jobId}` → returns the `executionId`. Step 4, follow it (see "Run, monitor, read results").
+
+### `manifestValidate` (dry run) caveats
+
+- It rejects stage names not in the catalog and malformed `python_extensions` (stages must be a MAP keyed by function name; the `python_row_transform:` / `python_dataframe_transform:` / `python_source:` prefix must match the function's `type`). If its error text says "Call getCatalogStages", use `listStages` / `getStage`.
+- It does NOT check argument shapes: that is your job via `getStage`, plus `wizardValidate` for a real sample run.
+- A Job referencing a Project or Pipeline defined in the same manifest but not yet created reports "not found" in validate; that is expected and resolves at apply time.
+- A Pipeline without `metadata.category` fails with "Pipeline.metadata.category is required". `metadata.category: ref:<new name>` creates the category even during validate.
+- It rejects a `sql_query` placed before a fetch stage (see Multi-source).
+
+### Faster paths without a full manifest
+
+- `saveGeneratedPipeline` (`pipeline_name`, `pipeline_yaml` = the spec content with top-level `pipeline:`/`output:`) creates or updates a pipeline by name; `execute: true` also runs it (`datasetId` optional). Ask the user before `execute: true`: runs cost credits.
+- `pipelineDraftPut` with `context: "etl:pipeline-designer"`, `pipeline_name`, `pipeline_yaml`, `note` puts the YAML in the user's Pipeline Designer draft slot for review before saving; `pipelineDraftGet` reads it back, `pipelineDraftDelete` clears it. Prefer the draft when the user has not explicitly asked to save.
+- Existing pipelines: `getAllAgentsAcrossCategories` or `getAllAgents(categoryId)`, then `getAgentById(agentId)` for the YAML.
+- Turning literals (URLs, search terms) into column variables fed by an input dataset: `inferVariables_1` suggests them, `applyVariables_1` overwrites the saved pipeline's YAML.
+
+## Run, monitor, read results
+
+1. `executeJob` (`projectId`, `jobId`) → `executionId`.
+2. `waitForExecution` (`projectId`, `jobId`, `executionId`, `timeoutSec`, `logTail`) blocks up to 45 s and returns status, `terminal`, and on success the `taskId` / `outputDatasetId`; if `terminal=false`, call it again. `getExecutionStatus_1` is a single immediate check.
+3. On failure read `getExecutionLogs_1` (`podType` driver/executor, `tail`) or `getJobLogs`, and fix the pipeline: wrong arg positions, unknown column names (`UNRESOLVED_COLUMN`), empty fetches.
+4. Tasks: `getAllTasks(projectId, jobId)` lists runs with their output dataset; `getLatestJobOutput` / `getLatestPipelineOutput(pipeline)` jump to the last successful one. `getDatasetInfoByTask` returns the table and columns.
+5. SQL: `queryDatasetByTask` with `taskId` and `sql: "SELECT title, price FROM {table} LIMIT 50"` (`{table}` = the task's output table, read-only). Across datasets by id: `executeQuery` with `SELECT * FROM [1234] LIMIT 10`. Page large results with `limit` / `offset`.
+6. Stop with `stopJob` (all active executions) or `cancelExecution_2` (one).
+
+## Workflow for building a pipeline
+
+1. Natural-language request → check `catalogSources` for the sources and `suggestStages_1` (`intent`) for candidate stages; `generatePipeline_1` can give a first draft to refine.
+2. For each stage call `getStage`; build `args:` as a list in `arg_schema` order; required args with no default MUST be present.
+3. For a source without a recipe, test-run with `wizardValidate` and judge the rows (see above).
+4. Wrap in a manifest (or use `saveGeneratedPipeline` / `pipelineDraftPut`), run `manifestValidate`, then `manifestApply`.
+5. Run with `executeJob`, monitor, inspect the output, iterate.
+
+## Choosing the crawling stage
+
+### Pagination: pick the stage by how "next" is reachable (IMPORTANT)
+
+The wrong mechanism silently returns only page 1.
+
+**URL-based** (`?page=N`, `&start=N`, or a real `<a href>` "next"): pages are independently fetchable → **one source per site**: fetch the first page, then follow the next-page link with `wgetExplore`. `depth` N reads the first page **plus N more** (5 pages → depth 4); `maxLinks` 1 follows only the single "next" link:
+```yaml
+- stage: fetch
+  args: ["https://shop.example/category"]
+- stage: wgetExplore              # check getStage for exact args
+  args: ["a[rel='next']", 4, 1]  # next-page selector, depth, maxLinks
+- stage: flatSelect
+  args: [".product", [ {selector: ..., method: ..., as: ...} ]]
+```
+Seed explicit page URLs only when the recipe's `pagination` gives the exact template (`url_template` with `{page}`); never guess the step of `?start=` / `?page=`.
+
+**Click-based** (a `<button>` "Next" or "Load more" with no link, infinite scroll): not available over plain HTTP. Look for the JSON endpoint the page calls (often a public API that `httpSource` can read) or tell the user the source is set up in the console.
+
+`fetch`, `wgetExplore`, `wgetJoin` read server-rendered HTML, PDFs and documents. If `wizardValidate` returns an empty body or a JavaScript-only page, the page is rendered in the browser: same answer as above.
+
+## `extract`, `flatSelect`, `iextract`: extraction clauses
+
+- **`extract`**: each extractor is `{selector, method, as}`. Both `args: [{...}, {...}]` and `args: [[{...}, {...}]]` work; prefer the flat form. String shorthand `"h1.text->title"` is also accepted.
+- **`flatSelect`**: `args: [<segment selector>, [ {selector, method, as}, ... ]]`: one row per matched container, field selectors relative to it.
+- Common methods: `text`, `href`, `attr:<name>`, `code` (HTML), `boilerPipe` (main article text, exact camelCase), `price`. Check the catalog for others.
+- **Article body: prefer `extract` + `method: boilerPipe` over `iextract`**: deterministic, no LLM cost.
+- **`iextract`** (LLM): always give a field prefix (position 2) AND `(field: <col>)` names in the prompt; otherwise columns can be named after the whole prompt and later stages fail with `UNRESOLVED_COLUMN` after the expensive crawl. Output columns are `<prefix><snake_case_key>`.
+
+```yaml
+- stage: iextract
+  args:
+    - { selector: "body", method: "code" }     # position 0
+    - "Extract from this product page: EAN code (field: ean_code), title (field: title), price as number (field: price), currency ISO code (field: currency). Empty string when not found. Preserve all input fields."
+    - "pc_"                                     # position 2 = prefix → pc_ean_code, pc_title, ...
+```
+
+CSS selectors: prefer stable attributes (`data-*`, `itemprop`, semantic classes like `.product-card`, `article`) over positional paths (`:nth-of-type`) and generated class hashes; scope field selectors to the segment container; verify on a real sample with `wizardValidate`. `wizardSuggestFieldNames_1` proposes snake_case names for picked fields.
+
+For PDF documents, forum threads (one row per comment, then sentiment) and pages whose selectors are unknown, **read
+[references/extraction-recipes.md](references/extraction-recipes.md)**.
+
+## Multi-source pipelines (`sources:` + `match:`)
+
+To combine several sources in one pipeline, and to match a customer's catalogue with competitors (price intelligence),
+**read [references/multi-source.md](references/multi-source.md) before writing the YAML**: it has the syntax and a complete recipe.
+
+## Python extensions: inline custom logic
+
+```yaml
+pipeline:
+  - stage: load_csv
+    args: [{header: "true"}]
+  - stage: python_row_transform:my_transform
+    args: []
+python_extensions:
+  stages:                      # a MAP keyed by function name, never a list
+    my_transform:
+      type: row_transform      # prefix must match: python_row_transform / python_dataframe_transform / python_source
+      function: |
+        def my_transform(row):
+            return {**row, 'new_field': row.get('existing_field', '').upper()}
+```
+
+`generatePythonTransform_1` (`intent`, `type`, `name`, `available_columns`, `sampleRow`) writes the function body; check it with `validatePythonTransform_1` and `securityCheckPythonTransform_1` before saving. See `/webrobot-python-extension` for details.
+
+## Rules of thumb
+
+- **Never invent stage or action names.** If `listStages` / `getStage` doesn't show it, it doesn't exist.
+- **Never start with a transform.** The first stage produces rows.
+- **Never use a map for `args`.** Always a list; maps only as a value at a position.
+- **Always dry-run before running**: `manifestValidate` for names/structure, `wizardValidate` for real rows on web sources.
+- **Check `errors` in every manifest response** and the final execution state before reporting success; show the user a few real output rows.
+- **Ask before anything recurring or costly** (`setProjectSchedule`, large crawls).
+- A source that refuses access is out of scope: skip it or use its official API.
+
+## When invoked with a request
+
+- A YAML path: read it, validate it (`manifestValidate`), offer to fix, apply, or run.
+- A description: check `catalogSources`, call `suggestStages_1`, read each stage with `getStage`, build, validate, apply, run, and show results.
+- Unclear: ask whether the data comes from URLs or an uploaded CSV, then pick the right SOURCE stage.

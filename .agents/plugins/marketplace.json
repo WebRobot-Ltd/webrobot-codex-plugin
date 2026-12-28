@@ -1,0 +1,20 @@
+{
+  "name": "webrobot",
+  "interface": {
+    "displayName": "WebRobot"
+  },
+  "plugins": [
+    {
+      "name": "webrobot",
+      "source": {
+        "source": "local",
+        "path": "./plugins/webrobot"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
