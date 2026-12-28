@@ -8,6 +8,10 @@ or on your own (BYOC).
 The plugin is a set of skills plus the hosted WebRobot MCP server, `https://mcp-data.webrobot.eu/mcp`. It has no code of
 its own and starts nothing on your computer.
 
+> Organizations enabled for the complete version can install the
+> [`full` branch](https://github.com/WebRobot-Ltd/webrobot-codex-plugin/tree/full), which can also read the public pages that need a
+> real browser.
+
 ## Before you start
 
 You need a WebRobot account that belongs to an organization. Access is by invitation:
