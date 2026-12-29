@@ -32,6 +32,15 @@ Work runs on the customer's own accounts, and each provider bills the customer d
 
 If one is missing, say which one and what it is for, and send the user to Cloud Credentials in the WebRobot console. Never ask for a key in the chat. `409 trial_credentials_required` on a run means the same: its `missing` list names what to connect.
 
+## Accounts, credits and the €1 trial
+
+- **SaaS:** WebRobot provides the machines and the other resources; each run is paid from prepaid credits.
+- **BYOC, including the €1 trial:** runs use the cloud and AI accounts the customer connects in the console, and those providers bill the customer directly.
+
+**Credits instead of your own resources and keys.** BYOC and trial customers can buy credits, pay as you go, when they prefer not to use their own: WebRobot's machines then replace their Hetzner account, once an administrator turns that option on; WebRobot's residential proxy replaces their DataImpulse account; and the light engines, always paid in credits, need no Hetzner account at all. The AI model is the exception: on BYOC and on the trial, agents still use the customer's own model key. Credits are bought in the console. State the cost first and never start a paid run without a clear yes.
+
+**The €1 trial** lasts up to 3 months and does not renew by itself. In return the customer reports every problem **as soon as they find it**, with **Report a problem** in the WebRobot console. When a run fails or a result looks wrong for a trial customer, remind them to report it and offer to write the report: what they did, what they expected, what happened. Never put access keys or personal data in it.
+
 ## 2. Task → tool map
 
 Tool names come from the API's operation ids. A `_1`/`_2` suffix marks a different endpoint, not a version: use the names exactly as written here.
