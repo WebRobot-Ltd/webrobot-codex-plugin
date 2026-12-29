@@ -1,6 +1,6 @@
 {
   "name": "webrobot",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Build and run data pipelines on public sources, query the datasets with SQL, run AI agents on your data and publish apps, on WebRobot's cloud or your own.",
   "author": {
     "name": "WebRobot Ltd",

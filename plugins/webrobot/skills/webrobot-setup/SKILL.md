@@ -20,6 +20,15 @@ In Codex, the sign-in page opens when the plugin is installed; the user logs in 
 
 Call `getCurrentUser` (no parameters). It returns the user, organization and role of the signed-in user. Always do this first: if the organization is wrong, the user signed in with another account.
 
+## Accounts, credits and the €1 trial
+
+- **SaaS:** WebRobot provides the machines and the other resources; each run is paid from prepaid credits.
+- **BYOC, including the €1 trial:** runs use the cloud and AI accounts the customer connects in the console, and those providers bill the customer directly.
+
+**Credits instead of your own resources and keys.** BYOC and trial customers can buy credits, pay as you go, when they prefer not to use their own: WebRobot's machines then replace their Hetzner account, once an administrator turns that option on in the console. The AI model is the exception: on BYOC and on the trial, agents still use the customer's own model key. Credits are bought in the console. State the cost first and never start a paid run without a clear yes.
+
+**The €1 trial** lasts up to 3 months and does not renew by itself. In return the customer reports every problem **as soon as they find it**, with **Report a problem** in the WebRobot console. When a run fails or a result looks wrong for a trial customer, remind them to report it and offer to write the report: what they did, what they expected, what happened. Never put access keys or personal data in it.
+
 ## 2. Task → tool map
 
 Tool names come from the API's operation ids. A `_1`/`_2` suffix marks a different endpoint, not a version: use the names exactly as written here.
