@@ -26,7 +26,7 @@ Work runs on the customer's own accounts, and each provider bills the customer d
 
 | What | Needed for |
 |---|---|
-| Hetzner | The machines of pipelines and agents. Not needed for Spark jobs when the organization uses its own computer. |
+| A cloud for the machines | The machines of pipelines and agents, created in the customer's account and deleted after the run. One key is enough: Hetzner (cheapest, recommended), Scaleway, DigitalOcean, Google Cloud or AWS. Machines use only the keys of type `hetzner`, `scaleway_vm`, `digitalocean`, `gcp_vm` and `aws_vm`; keys saved as `aws` or `gcp` are for files and models and never start one. If several are saved, the one chosen in the organization's settings is used, else Hetzner. Not needed for Spark jobs when the organization uses its own computer. |
 | A model provider | Agents. Claude for the ready-made ones; Together AI, OpenAI or Groq for the ones built for their models. |
 | DataImpulse, or usage credits | The proxy, only for public pages that must be read from a given country. |
 
@@ -37,7 +37,7 @@ If one is missing, say which one and what it is for, and send the user to Cloud 
 - **SaaS:** WebRobot provides the machines and the other resources; each run is paid from prepaid credits.
 - **BYOC, including the €1 trial:** runs use the cloud and AI accounts the customer connects in the console, and those providers bill the customer directly.
 
-**Credits instead of your own resources and keys.** BYOC and trial customers can buy credits, pay as you go, when they prefer not to use their own: WebRobot's machines then replace their Hetzner account, once an administrator turns that option on; WebRobot's residential proxy replaces their DataImpulse account; and the light engines, always paid in credits, need no Hetzner account at all. The AI model is the exception: on BYOC and on the trial, agents still use the customer's own model key. Credits are bought in the console. State the cost first and never start a paid run without a clear yes.
+**Credits instead of your own resources and keys.** BYOC and trial customers can buy credits, pay as you go, when they prefer not to use their own: WebRobot's machines then replace the ones in their own cloud account, once an administrator turns that option on; WebRobot's residential proxy replaces their DataImpulse account; and the light engines, always paid in credits, need no cloud account at all. The AI model is the exception: on BYOC and on the trial, agents still use the customer's own model key. Credits are bought in the console. State the cost first and never start a paid run without a clear yes.
 
 **The €1 trial** lasts up to 3 months and does not renew by itself. In return the customer reports every problem **as soon as they find it**, with **Report a problem** in the WebRobot console. When a run fails or a result looks wrong for a trial customer, remind them to report it and offer to write the report: what they did, what they expected, what happened. Never put access keys or personal data in it.
 
