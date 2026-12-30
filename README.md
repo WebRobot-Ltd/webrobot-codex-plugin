@@ -1,4 +1,17 @@
-# WebRobot AI Lab for OpenAI Codex
+<div align="center">
+
+# WebRobot plugin for OpenAI Codex
+
+### Tell Codex what your business needs to know. Get the data, the answers, the agents that keep watching, and the app to share it.
+
+[Install](#install) · [What you can ask](#what-you-can-ask) · [Demos](https://www.webrobot.eu/demos) · [Report a problem](https://github.com/WebRobot-Ltd/webrobot-codex-plugin/issues)
+
+<img src="assets/result.gif" width="800" alt="Example result: open public tenders scored against a company profile, then the market by region">
+
+<sub>Example result from TED and ANAC open data, sped up. It was recorded with the WebRobot plugin in another coding
+assistant, so the screen in Codex looks different.</sub>
+
+</div>
 
 Use the [WebRobot](https://www.webrobot.eu) data and agent platform from Codex: build and run data pipelines over
 public web pages, files and open-data APIs; query the datasets they produce with SQL; design, run and schedule agents
@@ -41,6 +54,19 @@ To update later: `codex plugin marketplace upgrade webrobot`.
 
 To check the connection, ask: *Who am I on WebRobot?*
 
+## What you can ask
+
+Ask as you would ask a colleague:
+
+| If you... | Say |
+|---|---|
+| sell products | *"Every morning compare my catalogue with these three shops and list where I am more expensive."* |
+| look for public contracts | *"Each Monday collect the new EU tenders on cloud and AI and show me the best ten for us."* |
+| buy from suppliers | *"Here are the price lists of this year and last year: which items went up more than 5%?"* |
+| run sales or operations | *"Load this CSV and show the ten customers whose orders dropped most since last quarter."* |
+| follow a sector | *"Collect the news and vacancies of these companies every day, and write me one page on Friday."* |
+| want to launch a data product | *"Turn this dataset into an app with search, charts and a monthly subscription."* |
+
 ## Example workflows
 
 - **Collect data:** *Build a pipeline that collects the books and prices from books.toscrape.com into a dataset.* The
@@ -79,6 +105,11 @@ What the tools answer is read by the model you use in Codex. [Privacy policy](ht
 
 This is WebRobot's own plugin. It is not made or endorsed by OpenAI.
 
+## Feedback
+
+Something does not work, or you miss a use case? [Open an issue](https://github.com/WebRobot-Ltd/webrobot-codex-plugin/issues).
+If the plugin was useful to you, a star helps other people find it.
+
 ## License
 
-MIT. Support: support@webrobot.eu
+[MIT](LICENSE). Support: support@webrobot.eu
