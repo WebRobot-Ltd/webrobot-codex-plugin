@@ -36,7 +36,7 @@ The plugin's MCP server (`webrobot`) is the authenticated WebRobot API. The tool
 | Projects / jobs | `getAllProjects`, `getProject`, `createProject`, `getProjectJobs`, `getJob_1`, `getJobById`, `addJobToProject`, `updateJob` |
 | Upload input data (CSV) | `uploadDatasetJson` (`name`, `content` or `content_base64`, `filename`, `dataset_type`) |
 | Datasets | `getAllDatasets`, `getDataset`, `getDatasetFields` |
-| Run a job | `executeJob` (`projectId`, `jobId`) |
+| Run a job | `executeJob` (`projectId`, `jobId`, `runOn?`) |
 | Wait / status | `waitForExecution` (`projectId`, `jobId`, `executionId`, `timeoutSec`, `logTail`), `getExecutionStatus_1` |
 | Logs | `getExecutionLogs_1` (`projectId`, `jobId`, `executionId`, `podType`, `tail`), `getJobLogs` (`projectId`, `jobId`, `taskId`, `tail`) |
 | Tasks and outputs | `getAllTasks` (`projectId`, `jobId`), `getLatestJobOutput`, `getLatestPipelineOutput` (`pipeline`), `getDatasetInfoByTask` |
@@ -196,6 +196,20 @@ Note the asymmetry: a Pipeline uses `metadata.category`, a Job uses `metadata.pr
 
 **Before writing or validating a manifest, read [references/manifest.md](references/manifest.md)**: a complete working example
 (Dataset → Pipeline → Project → Job), the caveats of `manifestValidate`, and faster paths without a full manifest.
+
+## Where a run is executed: `runOn`
+
+For BYOC plans and the BYOC trial. `executeJob`, `agentRun` and `agentSchedule` take an optional `runOn`:
+
+| `runOn` | Where |
+|---|---|
+| `auto` (default) | the organization's own computer when one is connected in Local Computers, otherwise its own cloud |
+| `my_computer` | only on that computer; refused with a clear message when none is connected, it is off, busy or too small |
+| `cloud` | temporary machines in the organization's own cloud account, created for the run and deleted after it, **also when a computer is connected** |
+
+Pass it only when the user says where to run ("use my computer", "use cloud machines"). When a run is refused because the
+computer is busy or too small, offer `runOn: "cloud"`: the machines are paid on the user's cloud account, so ask first.
+`cloud` needs a cloud key (Hetzner, Scaleway, DigitalOcean, Google Cloud or AWS) in Cloud Credentials.
 
 ## Run, monitor, read results
 
